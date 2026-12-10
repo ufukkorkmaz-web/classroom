@@ -1,0 +1,744 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}[hidden]{display:none!important}</style></head><body>
+<title>Class Seating Plan</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700&family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: toolbar, then the classroom as drawn (board top, windows left, door and lockers right), side panel for students */
+:root{--bg:#f3f7f7;--panel:#fff;--ink:#14282b;--muted:#53696c;--line:#d3e0e1;--room:#fff;--fix:#6ecaca;--fixink:#06211f;--wood:#f0d9b0;--woodedge:#b8925a;--chair:#4c6a70;--accent:#0b6e70;--accentink:#fff;--front:#e6f5f5;--bad:#b3261e;--badbg:#fdecea;--warn:#8a5a00}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1718;--panel:#162224;--ink:#e4efef;--muted:#9db3b5;--line:#2b3d40;--room:#121d1f;--fix:#4fa9a9;--fixink:#031514;--wood:#5a4a30;--woodedge:#a5844f;--chair:#86a4aa;--accent:#6ecaca;--accentink:#052020;--front:#17302f;--bad:#ff9a92;--badbg:#3a1e1c;--warn:#f0c36a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e1718;--panel:#162224;--ink:#e4efef;--muted:#9db3b5;--line:#2b3d40;--room:#121d1f;--fix:#4fa9a9;--fixink:#031514;--wood:#5a4a30;--woodedge:#a5844f;--chair:#86a4aa;--accent:#6ecaca;--accentink:#052020;--front:#17302f;--bad:#ff9a92;--badbg:#3a1e1c;--warn:#f0c36a;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:1400px;margin:0 auto;padding-block:16px 32px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+h1{font-size:22px;margin:0 auto 0 0}
+h2{font-size:15px;margin:0 0 8px}
+button,select,input,textarea{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+button{cursor:pointer}button:disabled{opacity:.45;cursor:default}
+button.main{background:var(--accent);color:var(--accentink);border-color:var(--accent);font-weight:700;font-size:16px;padding:9px 20px}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+label{display:inline-flex;gap:5px;align-items:center;max-width:100%}
+input,select{max-width:100%;min-width:0}
+label:has(input[type=file]){flex-wrap:wrap}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:16px;align-items:start}
+@media(max-width:1060px){.layout{grid-template-columns:minmax(0,1fr)}}
+.col{display:grid;gap:12px;min-width:0}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0}
+.sample{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.room{background:var(--room);border:1px solid var(--line);border-radius:14px;padding:10px;display:grid;grid-template-columns:26px minmax(0,1fr) 44px;gap:8px}
+.fix{background:var(--fix);color:var(--fixink);border-radius:12px;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:600}
+.vert{writing-mode:vertical-rl;border-radius:10px}
+.side{display:flex;flex-direction:column;gap:10px;padding-block:70px 20px}
+.side .windows{flex:1}
+.side.right{padding-block:50px 0}
+.door{height:110px}.lockers{flex:1;margin-top:50px}
+.center{min-width:0;display:flex;flex-direction:column;gap:10px}
+.board{height:40px;width:70%;align-self:center}
+.teacher{width:min(190px,40%);height:60px;border-radius:14px}
+.grid{display:grid;gap:8px 10px}
+.desk{position:relative;border:0;background:transparent;padding:4px;border-radius:10px;display:flex;flex-direction:column;align-items:center;min-width:0;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
+.desk.frontrow{background:var(--front)}
+.top{width:100%;min-height:62px;background:var(--wood);border:2px solid var(--woodedge);border-radius:7px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:3px;gap:2px}
+.chair{width:46%;height:13px;background:var(--chair);border-radius:3px 3px 11px 11px;margin-top:3px}
+.name{font-weight:700;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tags{display:flex;flex-wrap:wrap;justify-content:center;gap:2px}
+.tag{font-size:10px;line-height:1.3;padding:0 4px;border-radius:4px;background:var(--panel);border:1px solid var(--woodedge)}
+.desk.empty .top{background:transparent;border-style:dashed;color:var(--muted)}
+.desk.empty .chair{opacity:.35}
+.desk.bad .top{border:3px solid var(--bad)}
+.desk.sel{outline:3px solid var(--accent)}
+.desk.over{outline:3px dashed var(--accent)}
+.desk.dragging{opacity:.35}
+.pin{position:absolute;top:0;right:0;font-size:10px;background:var(--accent);color:var(--accentink);border-radius:4px;padding:0 4px}
+.ghost{position:fixed;pointer-events:none;z-index:50;transform:translate(-50%,-50%) rotate(-3deg);width:120px}
+.legend{color:var(--muted);font-size:12px;display:flex;flex-wrap:wrap;gap:4px 12px}
+.issues{margin:0;padding-left:18px}.issues li.bad{color:var(--bad)}.issues li.warn{color:var(--warn)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.list{max-height:420px;overflow:auto;border-top:1px solid var(--line);margin-top:8px}
+details.stu{border-bottom:1px solid var(--line);padding:6px 2px}
+details summary{cursor:pointer}
+.stu .body{display:grid;gap:8px;padding-top:8px}
+.checks{display:flex;flex-wrap:wrap;gap:4px 12px}
+.muted{color:var(--muted);font-size:12px}
+textarea{width:100%;min-height:120px}
+.pair{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line)}
+@media(max-width:600px){.room{grid-template-columns:16px minmax(0,1fr) 22px;gap:4px;padding:5px;font-size:11px}.grid{gap:4px}.desk{padding:1px}.top{min-height:58px;padding:1px}.name{font-size:11px}.tag{font-size:8px;padding:0 2px}}
+
+/* Classroom artwork */
+.room{--floor:#e9d3ad;--plank:#d9bd8f;--wall:#f7f3ea;--paper:#fffdf8;--deskink:#33240f;background:repeating-linear-gradient(90deg,transparent 0 58px,var(--plank) 58px 60px),var(--floor);border:8px solid var(--wall);border-radius:18px;box-shadow:0 0 0 1px var(--line),0 10px 30px #0002;padding:10px;grid-template-columns:30px minmax(0,1fr) 52px}
+.board{height:76px;width:76%;background:linear-gradient(115deg,#fff 40%,#e7f3f5 50%,#fff 62%);color:#1c4b50;border:6px solid var(--fix);border-radius:8px;position:relative;box-shadow:0 5px 10px #0003;margin-bottom:8px;font-size:1.1em}
+.board::after{content:"";position:absolute;left:12%;right:12%;bottom:-13px;height:7px;border-radius:0 0 5px 5px;background:linear-gradient(90deg,#8a9a9d 0 20%,#d2453d 20% 27%,#8a9a9d 27% 31%,#2b62c9 31% 38%,#8a9a9d 38% 42%,#248a4c 42% 49%,#8a9a9d 49%)}
+.teacher{height:78px;width:min(220px,48%);flex-direction:column;gap:3px;background:linear-gradient(#a9713f,#8c5a2e);color:#fff;border:3px solid #6d431f;border-radius:10px;box-shadow:0 6px 10px #0004;margin-bottom:8px}
+.teacher svg{width:70%;max-width:120px;height:34px}
+.windows{writing-mode:vertical-rl;color:#0d3b4a;border:5px solid var(--wall);border-radius:5px;background:linear-gradient(var(--wall),var(--wall)) 0 33%/100% 4px no-repeat,linear-gradient(var(--wall),var(--wall)) 0 67%/100% 4px no-repeat,linear-gradient(135deg,#bfe8fb,#7fc6ea 45%,#d8f3ff 52%,#8fd0ef);box-shadow:0 0 18px #bfe8fb}
+.door{writing-mode:vertical-rl;position:relative;height:130px;background:linear-gradient(90deg,#b77b45,#9c6232);color:#fff;border:4px solid #6d431f;border-radius:4px}
+.door::after{content:"";position:absolute;left:6px;top:80%;width:8px;height:8px;border-radius:50%;background:#f4cf62;box-shadow:0 1px 3px #0008}
+.lockers{writing-mode:horizontal-tb;flex-direction:column;align-items:stretch;justify-content:stretch;gap:3px;padding:4px;background:#3f9c9e;border-radius:6px;box-shadow:-4px 4px 10px #0003}
+.lockers i{flex:1;min-height:20px;border-radius:3px;background:repeating-linear-gradient(var(--fixink) 0 2px,transparent 2px 5px) 50% 6px/55% 12px no-repeat,radial-gradient(circle at 82% 65%,#f2f2f2 0 3px,transparent 3.5px),var(--fix)}
+.lockers b{writing-mode:vertical-rl;position:absolute;background:var(--wall);color:var(--ink);padding:8px 3px;border-radius:6px;font-size:.85em}
+.lockers{position:relative}.lockers b{top:50%;left:50%;transform:translate(-50%,-50%)}
+.grid{gap:14px 12px;margin-top:4px}
+.desk{padding:5px 3px 2px;border-radius:14px}
+.desk.frontrow{background:#6ecaca4d;box-shadow:inset 0 0 0 1.5px #2f9a9a66}
+.top{position:relative;min-height:68px;background:repeating-linear-gradient(4deg,transparent 0 9px,#b4814318 9px 11px),linear-gradient(#f9e2b8,#eac791);color:var(--deskink);border:0;border-radius:9px;box-shadow:0 4px 0 #a87b45,0 8px 9px #0003;z-index:1;justify-content:flex-end;padding:3px 3px 5px}
+.paper{background:var(--paper);border-radius:5px;padding:0 7px;max-width:100%;box-shadow:0 1px 2px #0003;transform:rotate(-1deg)}
+.name{display:block}
+.tags{min-height:17px;flex-wrap:nowrap}
+.top{min-height:70px}.board{height:60px}.teacher{height:68px}.grid{row-gap:9px}
+.tag{font-size:11px;border:0;color:#16242a;background:#fff;box-shadow:0 1px 2px #0003;border-radius:9px;padding:0 5px;font-weight:700}
+.tag.sight{background:#cfe3ff}.tag.hearing{background:#ffd9b8}.tag.short{background:#d9f2c9}.tag.tall{background:#e7dbff}.tag.attention{background:#ffd3da}
+.chair{position:relative;width:52%;height:17px;margin-top:5px;border-radius:5px 5px 13px 13px;background:linear-gradient(#3f9c9e,#2c7476);box-shadow:0 4px 5px #0003}
+.chair::after{content:"";position:absolute;left:12%;right:12%;bottom:3px;height:4px;border-radius:3px;background:#ffffff55}
+.desk:not(.empty):hover .top{transform:translateY(-2px)}
+.top{transition:transform .15s}
+.desk.empty .top{box-shadow:none;background:#fff5;border:2px dashed #8d6a3d;color:#5d431f;justify-content:center}
+.desk.empty .chair{opacity:.4}
+.desk.bad .top{border:3px solid #c62b22}
+.pin{z-index:2}
+.ghost .top{box-shadow:0 14px 20px #0006}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .room{--floor:#46382a;--plank:#3a2e22;--wall:#263336}}
+:root[data-theme="dark"] .room{--floor:#46382a;--plank:#3a2e22;--wall:#263336}
+@media(max-width:600px){.room{grid-template-columns:18px minmax(0,1fr) 24px;border-width:4px;gap:4px;padding:4px}.grid{gap:9px 4px}.desk{padding:2px 0}.top{min-height:62px;padding:2px 1px 4px}.paper{padding:0 2px}.tag{font-size:8px;padding:0 2px}.board{height:56px;width:90%}.teacher{font-size:10px}.lockers b{font-size:9px}}
+.top{justify-content:center;gap:5px}.tags{min-height:22px;gap:3px}.tag{font-size:14px;line-height:1.5;padding:0 6px}
+@media(max-width:600px){.tags{min-height:15px;gap:1px}.tag{font-size:9px;padding:0 2px}}
+.desk.bad .top{border:3px solid #d3261b;box-shadow:0 0 0 3px #ff3b30aa,0 0 18px 8px #ff3b30;animation:glowbad 1.3s ease-in-out infinite alternate}
+.desk.warn .top{border:3px solid #d98a00;box-shadow:0 0 0 3px #ffb000aa,0 0 18px 8px #ffb000;animation:glowwarn 1.3s ease-in-out infinite alternate}
+@keyframes glowbad{from{box-shadow:0 0 0 2px #ff3b3088,0 0 6px 2px #ff3b30}}
+@keyframes glowwarn{from{box-shadow:0 0 0 2px #ffb00088,0 0 6px 2px #ffb000}}
+@media(prefers-reduced-motion:reduce){.desk.bad .top,.desk.warn .top{animation:none}}
+/* One screen: the page never scrolls, long lists scroll inside their own panel */
+html,body{height:100%;overflow:hidden}
+.wrap{height:100%;max-width:1600px;display:flex;flex-direction:column;gap:8px;padding-block:8px}
+header{margin:0;gap:8px;flex:none}
+h1{font-size:19px}
+header select,header button{padding:4px 8px}
+header button.main{font-size:14px;padding:6px 16px}
+.sample{display:inline-flex;flex-wrap:nowrap;gap:6px;align-items:center;color:var(--muted);font-size:12px}
+#panelBtn,#close{display:none}
+.layout{flex:1;min-height:0;grid-template-columns:minmax(0,1fr) 340px;grid-template-rows:minmax(0,1fr);align-items:stretch;gap:10px}
+.layout>.col{display:flex;flex-direction:column;gap:6px;min-height:0}
+.room{flex:1;min-height:0;overflow:auto;border-width:5px;padding:6px;gap:6px;grid-template-rows:minmax(0,1fr)}
+.center{min-height:0;gap:4px}
+.side{padding-block:24px 0;gap:6px;min-height:0}
+.side.right{padding-block:24px 0}
+.windows{min-height:0;overflow:hidden}
+.door{height:auto;flex:0 1 110px;min-height:44px}
+.lockers{margin-top:12px;min-height:0}.lockers i{min-height:0}
+.board{flex:none;height:34px;border-width:4px;margin-bottom:8px}
+.teacher{flex:none;height:42px;flex-direction:row;gap:8px;margin:0}
+.teacher svg{width:56px;height:28px}
+.grid{flex:1;min-height:calc(var(--r,5) * 46px);gap:5px 10px;margin:0}
+.desk{min-height:0;padding:2px 3px 1px}
+.desk .top{flex:1;min-height:0;gap:2px;padding:1px 3px}
+.tags{min-height:0}.tag{font-size:12px;line-height:1.35}
+.chair{flex:none;height:10px;margin-top:6px}
+.ghost .top{height:56px}
+.legend{flex:none;gap:2px 10px;font-size:11px}
+#selbar{flex:none;padding:4px 10px}
+.layout .col:has(#selbar:not([hidden])) .legend{display:none}
+.check{flex:none;height:62px;overflow:auto;padding:6px 10px}
+.check h2{font-size:13px;margin:0}
+.tabs{display:flex;gap:4px;flex:none}.tabs button{flex:1;padding:5px}
+.tabs button[aria-pressed="true"]{background:var(--accent);color:var(--accentink);border-color:var(--accent);font-weight:700}
+.pane{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column}
+.pane>*{flex:none}
+.pane .list{flex:1 1 auto;min-height:120px;max-height:none}
+@media(max-height:700px){
+ .tag{font-size:11px;line-height:1.2;padding:0 5px}.name{font-size:12px;line-height:1.25}.chair{height:7px;margin-top:6px}
+ .teacher svg{display:none}.teacher{height:28px}.board{height:28px}.legend{display:none}.check{height:48px}
+}
+@media(max-width:900px){
+ .layout{grid-template-columns:minmax(0,1fr)}
+ #panelBtn,#close{display:block}#close{flex:none}
+ .layout>.panel{display:none}
+ .layout>.panel.open{display:flex;position:fixed;inset:0;z-index:40;background:var(--bg);padding:calc(10px + env(safe-area-inset-top,0px)) 16px calc(10px + env(safe-area-inset-bottom,0px))}
+}
+@media(max-width:600px){
+ h1{font-size:16px;width:100%}header{font-size:12px;gap:5px}header select{width:auto}.sample>span{display:none}
+ .room{grid-template-columns:14px minmax(0,1fr) 20px;border-width:3px;gap:3px;padding:3px}
+ .windows{font-size:8px;border-width:2px}.grid{gap:4px 3px}.desk{padding:1px 0}.name{font-size:11px}.tag{font-size:8px;padding:0 2px}.legend{display:none}
+}
+#tip{position:fixed;z-index:60;max-width:240px;white-space:pre-line;pointer-events:none;padding:7px 11px;border-radius:8px;font-weight:600;font-size:13px;color:#fff;background:#a81c14;box-shadow:0 6px 18px #0005}
+#tip.warn{background:#7a4d00}
+.notice{flex:none;background:var(--badbg);color:var(--bad);border-radius:8px;padding:4px 10px;font-weight:600}
+#className{width:170px;font-weight:700;padding:4px 8px}
+#toast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:70;background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:8px;width:max-content;max-width:90%}
+@media(max-width:1599px){h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
+@media(max-width:600px){#className{flex:1 1 100%}}
+.actions{display:flex;gap:8px;margin-left:auto}
+header #pdf{display:inline-flex;align-items:center;gap:6px;background:#c2410c;border-color:#c2410c;color:#fff;font-weight:700;border-radius:999px;padding:6px 16px}
+header #pdf:hover{background:#9a3412;border-color:#9a3412}
+/* ---------- App design: chalkboard toolbar, paper panels. The classroom keeps its own look. ---------- */
+:root{--ui-bg:#eef1ee;--ui-card:#fff;--ui-soft:#f2f5f2;--ui-text:#17302b;--ui-muted:#5d716c;--ui-line:#dde4df;--ui-brand:#1f5c4d;--ui-brandink:#fff;--ui-board:#173f36;--ui-chalk:#ffd666;--ui-shadow:0 1px 2px #1430281a,0 8px 24px #14302814}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--ui-bg:#0d1513;--ui-card:#16211e;--ui-soft:#1d2a26;--ui-text:#e6efec;--ui-muted:#9bb0aa;--ui-line:#2a3a35;--ui-brand:#7fd1b9;--ui-brandink:#06201a;--ui-board:#1b332d;--ui-shadow:0 8px 24px #0006}}
+:root[data-theme="dark"]{--ui-bg:#0d1513;--ui-card:#16211e;--ui-soft:#1d2a26;--ui-text:#e6efec;--ui-muted:#9bb0aa;--ui-line:#2a3a35;--ui-brand:#7fd1b9;--ui-brandink:#06201a;--ui-board:#1b332d;--ui-shadow:0 8px 24px #0006}
+body{background:var(--ui-bg);color:var(--ui-text);font-family:Figtree,system-ui,-apple-system,"Segoe UI",sans-serif}
+.room{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink)}
+:where(header,.panel,.selbar) :is(button,input,select,textarea){font-family:inherit;color:var(--ui-text);background:var(--ui-card);border:1px solid var(--ui-line);border-radius:10px;transition:background .15s,border-color .15s,transform .1s}
+:where(header,.panel,.selbar) button{font-weight:600}
+:where(.panel,.selbar) button:hover:not(:disabled){border-color:var(--ui-brand)}
+:where(header,.panel,.selbar) button:active:not(:disabled){transform:translateY(1px)}
+:where(header,.panel,.selbar) :focus-visible{outline:3px solid var(--ui-chalk);outline-offset:1px}
+
+header{background:var(--ui-board);color:#eaf3ef;border-radius:16px;padding:8px 10px;gap:8px 12px;box-shadow:var(--ui-shadow),inset 0 0 0 1px #ffffff14}
+header label{font-size:12px;font-weight:600;color:#b9d0c8}
+header :is(select,button,input){background:#ffffff14;border-color:#ffffff26;color:#fff;min-height:32px}
+header select option{color:#17302b;background:#fff}
+header button:hover:not(:disabled){background:#ffffff2b}
+header #className{background:#fff;border-color:#fff;color:#17302b;font-family:"Bricolage Grotesque",Figtree,sans-serif;font-size:15px}
+header #className::placeholder{color:#6d827c;font-weight:500;font-family:Figtree,sans-serif;font-size:13px}
+header h1{font-family:"Bricolage Grotesque",Figtree,sans-serif;color:#fff;padding-left:6px}
+.sample{color:#b9d0c8}
+header button.main{background:var(--ui-chalk);border-color:var(--ui-chalk);color:#2b2100;border-radius:999px;font-size:14px}
+header button.main:hover:not(:disabled){background:#ffe08f}
+header #pdf{background:#d9480f;border-color:#d9480f;color:#fff}
+header #pdf:hover:not(:disabled){background:#bf3d0a}
+
+.tabs{background:var(--ui-card);padding:4px;border-radius:14px;box-shadow:var(--ui-shadow);gap:2px}
+.panel .tabs button{border-color:transparent;background:transparent;color:var(--ui-muted);white-space:nowrap}
+.panel .tabs button[aria-pressed="true"]{background:var(--ui-brand);border-color:var(--ui-brand);color:var(--ui-brandink)}
+.panel .box{background:var(--ui-card);border:0;border-radius:16px;box-shadow:var(--ui-shadow);padding:14px}
+.panel h2{font-family:"Bricolage Grotesque",Figtree,sans-serif;font-size:17px}
+.panel .muted{color:var(--ui-muted)}
+.panel :is(input,select,textarea){background:var(--ui-soft)}
+.panel :is(input,select,button){min-height:34px}
+.panel input[type=checkbox]{min-height:0;accent-color:var(--ui-brand);width:15px;height:15px}
+.panel .row:has(#newName){flex-wrap:nowrap}
+.panel #newName{flex:1;width:0}
+.panel :is(#add,#addPair,#useNames){background:var(--ui-brand);border-color:var(--ui-brand);color:var(--ui-brandink)}
+.panel .list{border:0;margin-top:10px;padding-right:2px;scrollbar-width:thin}
+.panel details.stu{flex:none;border:1px solid transparent;border-radius:12px;background:var(--ui-soft);margin-bottom:5px;padding:0}
+.panel details.stu summary{padding:7px 12px;font-weight:600;list-style:none;display:flex;justify-content:space-between;gap:8px}
+.panel details.stu summary::-webkit-details-marker{display:none}
+.panel details.stu summary::after{content:"+";color:var(--ui-muted);font-size:17px;line-height:1.1}
+.panel details.stu[open]{background:var(--ui-card);border-color:var(--ui-brand)}
+.panel details.stu[open] summary::after{content:"−"}
+.panel .stu .body{padding:4px 12px 12px}
+.panel #bulk{border-top:1px solid var(--ui-line);padding-top:8px}
+.panel #bulk summary{font-weight:600;color:var(--ui-brand)}
+.panel .pair{background:var(--ui-soft);border:0;border-radius:12px;padding:6px 6px 6px 12px;margin-top:6px}
+
+.legend{gap:5px;justify-content:center}
+.legend span{background:var(--ui-card);color:var(--ui-muted);border:1px solid var(--ui-line);border-radius:999px;padding:1px 9px}
+#selbar{background:var(--ui-card);border:2px solid var(--ui-brand);border-radius:14px;box-shadow:var(--ui-shadow)}
+#toast{background:var(--ui-board);color:#fff;border-radius:999px;padding:10px 18px;box-shadow:var(--ui-shadow);font-weight:600}
+@media(max-width:900px){.layout>.panel.open{background:var(--ui-bg)}}
+@media(max-width:600px){header{padding:7px;gap:5px 6px;border-radius:12px}header label{font-size:11px}.actions{width:100%}.actions button{flex:1;justify-content:center}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+#wizard{width:min(460px,calc(100vw - 32px));max-height:calc(100% - 32px);padding:22px;border:0;border-top:10px solid var(--ui-board);border-radius:20px;background:var(--ui-card);color:var(--ui-text);box-shadow:0 24px 70px #0007;flex-direction:column;font-family:Figtree,system-ui,sans-serif}
+#wizard[open]{display:flex;animation:wizin .3s ease-out}
+#wizard[data-step="3"]{width:min(640px,calc(100vw - 32px))}
+@keyframes wizin{from{opacity:0;transform:translateY(14px) scale(.97)}}
+#wizard::backdrop{background:#0b1f1a99}
+#wizard h2{font-family:"Bricolage Grotesque",Figtree,sans-serif;font-size:23px;margin:0 0 10px}
+#wizard .step{margin:0;color:var(--ui-muted);font-weight:700;font-size:12px}
+#wizard .stepbox{display:flex;flex-direction:column;gap:10px;min-height:0}
+#wizard .hint{margin:0;color:var(--ui-muted)}
+#wizard .err{margin:0;color:var(--bad);font-weight:600}#wizard .err:empty{display:none}
+#wizard :is(#wizClass,textarea){background:var(--ui-soft);font-size:16px;padding:10px 12px}
+#wizard textarea{height:min(240px,35vh);min-height:90px;resize:none}
+#wizList{overflow:auto;min-height:0;max-height:55vh;display:flex;flex-direction:column;gap:8px}
+#wizard fieldset{flex:none;border:0;border-radius:12px;background:var(--ui-soft);margin:0;padding:8px 10px 10px;min-width:0}
+#wizard legend{float:left;width:100%;font-weight:700;padding:0;margin-bottom:6px}
+.chips{clear:both;display:flex;flex-wrap:wrap;gap:5px}
+.chip{position:relative}
+.chip input{position:absolute;opacity:0;pointer-events:none}
+.chip span{border:1px solid var(--ui-line);background:var(--ui-card);border-radius:999px;padding:3px 10px;font-size:12px;cursor:pointer}
+.chip input:checked+span{background:var(--ui-brand);border-color:var(--ui-brand);color:var(--ui-brandink);font-weight:700}
+.chip input:focus-visible+span{outline:3px solid var(--ui-chalk)}
+#wizard .chips select{border-radius:999px;font-size:12px;padding:2px 8px}
+#wizard .foot{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;flex:none}
+#wizard .foot button{padding:8px 16px}
+#wizard .go{background:var(--ui-brand);border-color:var(--ui-brand);color:var(--ui-brandink)}
+#wizard .link{margin-right:auto;border:0;background:transparent;text-decoration:underline;color:var(--ui-muted);padding-inline:0}
+#toast{text-align:center}
+</style>
+
+<div class="wrap">
+<header>
+  <h1>Class Seating Plan</h1>
+  <input id="className" maxlength="60" placeholder="Class name, e.g. 7-A" aria-label="Class name">
+  <button id="newClass">New class</button>
+  <label>Across <select id="cols"><option>4</option><option>5</option></select></label>
+  <label>Front to back <select id="rows"><option>4</option><option>5</option></select></label>
+  <label>Keep pairs <select id="gap"><option value="1">not touching</option><option value="2">2+ desks apart</option></select></label>
+  <button id="undo" disabled>Undo</button>
+  <button id="panelBtn">Class setup</button>
+  <span class="actions"><button id="shuffle" class="main">Rearrange seats</button>
+  <button id="pdf"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v8M4.5 7L8 10.500 11.500 7M2.500 13.500h11"/></svg>Save as PDF</button></span>
+</header>
+<div class="layout">
+  <div class="col">
+    <div class="room">
+      <div class="side"><div class="fix vert windows">Windows</div><div class="fix vert windows">Windows</div></div>
+      <div class="center">
+        <div class="fix board">Smartboard / Whiteboard</div>
+        <div class="fix teacher"><svg viewBox="0 0 120 34" aria-hidden="true"><rect x="34" y="3" width="40" height="25" rx="3" fill="#33464b"/><rect x="37" y="6" width="34" height="19" rx="1" fill="#9fe0e0"/><rect x="28" y="28" width="52" height="4" rx="2" fill="#c9d3d5"/><circle cx="14" cy="22" r="8" fill="#d94b43"/><path d="M14 14q0-6 5-7" stroke="#3d8b3d" stroke-width="2" fill="none"/><rect x="92" y="14" width="14" height="17" rx="3" fill="#fff"/><path d="M106 18q8 0 6 6t-6 4" stroke="#fff" stroke-width="2.5" fill="none"/></svg><span>Teacher’s Desk</span></div>
+        <div class="grid" id="grid"></div>
+      </div>
+      <div class="side right"><div class="fix vert door">Door</div><div class="fix lockers"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><b>Lockers</b></div></div>
+    </div>
+    <div class="legend"><span>Shaded desks: front two rows</span><span>Red glow: problem</span><span>Amber glow: warning</span><span>Hover a glowing desk to see why</span><span>👓 sight</span><span>👂 hearing</span><span>↓ shorter</span><span>↑ taller</span><span>🎯 attention</span><span>Drag a desk onto another to swap, or tap one and then the other.</span></div>
+    <div class="box row selbar" id="selbar" hidden><b id="selname"></b><button id="lock"></button><button id="edit">Edit student</button><button id="desel">Cancel</button></div>
+    <div class="notice" id="unseated" role="status" hidden></div>
+  </div>
+
+  <div class="col panel" id="panel">
+    <div class="tabs"><button data-tab="students" id="count">Students</button><button data-tab="pairs">Keep apart</button><button data-tab="save">Saving</button><button id="close" aria-label="Close class setup">✕</button></div>
+    <div class="box pane" data-pane="students">
+      <div class="row"><input id="newName" placeholder="Student name" aria-label="Student name"><button id="add">Add student</button></div>
+      <div class="list" id="list"></div>
+      <details id="bulk" style="margin-top:8px"><summary>Paste a whole class list</summary>
+        <p class="muted">One name per line. This replaces the current students and pairs.</p>
+        <textarea id="names" aria-label="Class list, one name per line"></textarea>
+        <div class="row"><button id="useNames">Replace class</button><span class="muted" id="bulkMsg"></span></div>
+      </details>
+    </div>
+    <div class="box pane" data-pane="pairs" hidden>
+      <h2>Keep apart</h2>
+      <div class="row"><select id="pa" aria-label="First student"></select><select id="pb" aria-label="Second student"></select>
+      <select id="why" aria-label="Reason"><option>Best friends</option><option>Enemies</option><option>Frenemies</option><option>Other</option></select><button id="addPair">Add pair</button></div>
+      <div id="pairs"></div>
+    </div>
+    <div class="box pane" data-pane="save" hidden>
+      <h2>Saving</h2>
+      <p class="muted" id="saveNote">Your class is saved in this browser only. Save a backup file to move it to another computer.</p>
+      <div class="row"><button id="backup">Save backup file</button><label>Open backup <input type="file" id="restore" accept=".json,application/json"></label></div>
+      <p class="muted" id="fileMsg" role="status"></p>
+    </div>
+  </div>
+</div>
+</div>
+
+<div id="tip" role="tooltip" hidden></div>
+
+<dialog id="wizard" class="selbar" aria-labelledby="wizTitle">
+  <p class="step" id="stepNo"></p>
+  <h2 id="wizTitle"></h2>
+  <div class="stepbox" data-step="1">
+    <input id="wizClass" maxlength="60" placeholder="e.g. 7-A" aria-label="Class name" autocomplete="off">
+    <p class="err" id="wizMsg1" role="alert"></p>
+    <div class="foot"><button type="button" class="link" id="wizBackup">Open a backup file</button><button type="button" class="cancel">Cancel</button><button type="button" class="go">Next</button></div>
+  </div>
+  <div class="stepbox" data-step="2" hidden>
+    <p class="hint">One name per line, up to 25.</p>
+    <textarea id="wizNames" aria-label="Student names, one per line"></textarea>
+    <p class="err" id="wizMsg2" role="alert"></p>
+    <div class="foot"><button type="button" id="wizBack">Back</button><button type="button" class="cancel">Cancel</button><button type="button" class="go">Place students</button></div>
+  </div>
+  <div class="stepbox" data-step="3" hidden>
+    <p class="hint">Tick what applies. Leave a student as they are if nothing does.</p>
+    <div id="wizList"></div>
+    <div class="foot"><button type="button" id="wizSkip">Skip for now</button><button type="button" class="go">Arrange seats</button></div>
+  </div>
+</dialog>
+<div id="toast" role="status" hidden></div>
+
+<script>
+(()=>{
+const $=id=>document.getElementById(id), KEY='seating-plan-v1';
+const SIGHT=[['myopia','Myopia'],['hyperopia','Hyperopia'],['astig','Astigmatism'],['glasses','Glasses'],['contacts','Contact lenses']];
+const uid=()=>Math.random().toString(36).slice(2,9);
+const mk=(name,o={})=>({id:uid(),name,sight:o.sight||[],hearing:!!o.hearing,height:o.height||'avg',attention:!!o.attention,back:!!o.back});
+
+const blank=()=>({students:[],pairs:[],className:'',cols:5,rows:5,gap:1,seats:[],locked:[]});
+
+/* Accept only well-formed data from storage or a backup file */
+function clean(d){
+  if(!d||!Array.isArray(d.students)||d.isDemo)return null; /* isDemo: the old sample class */
+  const students=d.students.slice(0,40).filter(s=>s&&typeof s.name==='string').map(s=>({
+    id:String(s.id||uid()),name:s.name.slice(0,40),sight:SIGHT.map(x=>x[0]).filter(k=>Array.isArray(s.sight)&&s.sight.includes(k)),
+    hearing:!!s.hearing,height:['short','avg','tall'].includes(s.height)?s.height:'avg',attention:!!s.attention,back:!!s.back}));
+  const ids=new Set(students.map(s=>s.id));
+  return {students,
+    pairs:(Array.isArray(d.pairs)?d.pairs:[]).filter(p=>p&&ids.has(p.a)&&ids.has(p.b)&&p.a!==p.b).map(p=>({a:p.a,b:p.b,why:String(p.why||'Other').slice(0,30)})),
+    className:typeof d.className==='string'?d.className.slice(0,60):'',
+    cols:d.cols==4?4:5,rows:d.rows==4?4:5,gap:d.gap==2?2:1,
+    seats:Array.isArray(d.seats)?d.seats:[],locked:Array.isArray(d.locked)?d.locked.filter(i=>ids.has(i)):[]};
+}
+
+let S=null;
+try{S=clean(JSON.parse(localStorage.getItem(KEY)))}catch(e){}
+if(!S)S=blank();
+let history=[], sel=null, open=new Set();
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){const t='This browser is not saving your class. Save a backup file before you close the page.';$('saveNote').textContent=t;toast(t)}};
+const byId=id=>S.students.find(s=>s.id===id);
+const needs=s=>(s.sight.length?8:0)+(s.hearing?7:0)+(s.height==='short'?5:0)+(s.attention?4:0);
+const frontRows=2;
+
+/* Keep seats in step with the class size and grid */
+function sync(){
+  const n=S.rows*S.cols, valid=new Set(S.students.map(s=>s.id)), seen=new Set();
+  const seats=Array.from({length:n},(_,i)=>{const id=S.seats[i];if(valid.has(id)&&!seen.has(id)){seen.add(id);return id}return null});
+  for(const s of S.students)if(!seen.has(s.id)){const i=seats.indexOf(null);if(i<0)break;seats[i]=s.id;seen.add(s.id)}
+  S.seats=seats;
+}
+
+const dist=(i,j)=>Math.max(Math.abs((i/S.cols|0)-(j/S.cols|0)),Math.abs(i%S.cols-j%S.cols));
+
+function cost(seats,map){
+  let c=0; const pos={};
+  seats.forEach((id,i)=>{
+    const r=i/S.cols|0, col=i%S.cols;
+    if(!id){c+=(S.rows-1-r)*40;return}
+    pos[id]=i;
+    const s=map.get(id), w=needs(s);
+    if(w){
+      if(r>=frontRows)c+=300+(r-frontRows)*100+w*20; else c+=r*w*3;
+      if(s.height==='tall')c+=(S.cols/2-Math.abs(col-(S.cols-1)/2))*6; /* tall with a need: toward the sides */
+    }else{
+      if(r<frontRows)c+=(s.height==='tall'?30:0)+(s.back?25:0);
+      if(s.height==='tall')c+=(S.rows-1-r)*25;
+      if(s.back)c+=Math.max(0,S.rows-2-r)*20;
+    }
+  });
+  for(const p of S.pairs){const i=pos[p.a],j=pos[p.b];if(i!==undefined&&j!==undefined){const d=dist(i,j);if(d<=S.gap)c+=2000+(S.gap-d)*200}}
+  return c;
+}
+
+/* Several randomised searches; keep the cheapest plan */
+function solve(){
+  const map=new Map(S.students.map(s=>[s.id,s]));
+  const n=S.rows*S.cols;
+  const fixed=S.seats.map(id=>id&&S.locked.includes(id)?id:null);
+  const free=[...Array(n).keys()].filter(i=>!fixed[i]);
+  const placed=new Set(fixed.filter(Boolean));
+  const pool=S.students.filter(s=>!placed.has(s.id)).map(s=>s.id).slice(0,free.length);
+  while(pool.length<free.length)pool.push(null);
+  let best=null,bestC=Infinity;
+  if(free.length<2)return S.seats.slice();
+  for(let run=0;run<8;run++){
+    const p=pool.slice();
+    for(let i=p.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[p[i],p[j]]=[p[j],p[i]]}
+    const seats=fixed.slice();free.forEach((s,k)=>seats[s]=p[k]);
+    let c=cost(seats,map),T=300;
+    for(let it=0;it<4000;it++,T*=0.998){
+      const a=free[Math.random()*free.length|0],b=free[Math.random()*free.length|0];
+      if(a===b)continue;
+      [seats[a],seats[b]]=[seats[b],seats[a]];
+      const c2=cost(seats,map);
+      if(c2<=c||Math.random()<Math.exp((c-c2)/Math.max(T,.5))){c=c2;if(c<bestC){bestC=c;best=seats.slice()}}
+      else [seats[a],seats[b]]=[seats[b],seats[a]];
+    }
+  }
+  return best||S.seats.slice();
+}
+
+function remember(){history.push(S.seats.slice());if(history.length>30)history.shift()}
+
+function problems(){
+  const out=[],bad=new Set(),warn=new Set(),name=id=>byId(id).name,why=new Map(),tell=(id,t)=>why.set(id,[...(why.get(id)||[]),t]);
+  const unseated=S.students.filter(s=>!S.seats.includes(s.id));
+  if(unseated.length)out.push(['bad',`No desk for ${unseated.map(s=>s.name).join(', ')}. Add a row or column.`]);
+  for(const p of S.pairs){const i=S.seats.indexOf(p.a),j=S.seats.indexOf(p.b);
+    if(i>=0&&j>=0&&dist(i,j)<=S.gap){bad.add(p.a);bad.add(p.b);tell(p.a,`Too close to ${name(p.b)} (${p.why.toLowerCase()}).`);tell(p.b,`Too close to ${name(p.a)} (${p.why.toLowerCase()}).`);out.push(['bad',`${name(p.a)} and ${name(p.b)} are too close (${p.why.toLowerCase()}).`])}}
+  const priority=S.students.filter(s=>needs(s)).length, space=S.cols*frontRows;
+  if(priority>space)out.push(['warn',`${priority} students need the front, but the first two rows hold ${space}.`]);
+  S.seats.forEach((id,i)=>{if(!id)return;const s=byId(id),r=i/S.cols|0;
+    if(needs(s)&&r>=frontRows){bad.add(id);tell(id,`Needs a front seat but is in row ${r+1}.`);out.push(['bad',`${s.name} needs a front seat but is in row ${r+1}.`])}
+    else if(!needs(s)&&s.height==='tall'&&r<S.rows-2)warn.add(id),tell(id,`Taller than average and sits in row ${r+1}.`),out.push(['warn',`${s.name} is taller than average and sits in row ${r+1}.`])});
+  return {out,bad,warn,why,unseated};
+}
+
+const tagsFor=s=>[s.sight.length&&['👓','Sight: '+SIGHT.filter(x=>s.sight.includes(x[0])).map(x=>x[1]).join(', ')],s.hearing&&['👂','Hearing'],s.height==='short'&&['↓','Shorter than average'],s.height==='tall'&&['↑','Taller than average'],s.attention&&['🎯','Needs attention']].filter(Boolean);
+const TAGCLS={'👓':'sight','👂':'hearing','↓':'short','↑':'tall','🎯':'attention'};
+const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e};
+
+/* Explains a glowing desk on mouse hover or keyboard focus */
+function hideTip(){$('tip').hidden=true}
+function showTip(d){
+  if(!d?.dataset.why||drag?.ghost)return hideTip();
+  const t=$('tip');t.textContent=d.dataset.why;t.className=d.classList.contains('bad')?'bad':'warn';t.hidden=false;
+  const r=d.getBoundingClientRect(),w=t.offsetWidth,h=t.offsetHeight;
+  t.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left+r.width/2-w/2))+'px';
+  t.style.top=(r.top-h-8>8?r.top-h-8:r.bottom+8)+'px';
+}
+function drawRoom(){
+  const {bad,warn,why,unseated}=problems(), g=$('grid');
+  const was={};g.querySelectorAll('.desk[data-id]').forEach(d=>was[d.dataset.id]=d.getBoundingClientRect());
+  g.style.gridTemplateColumns=`repeat(${S.cols},minmax(0,1fr))`;g.textContent='';g.style.gridTemplateRows=`repeat(${S.rows},minmax(0,1fr))`;g.style.setProperty('--r',S.rows);
+  S.seats.forEach((id,i)=>{
+    const s=id&&byId(id), r=i/S.cols|0;
+    const d=el('button','desk'+(r<frontRows?' frontrow':'')+(s?'':' empty')+(s&&bad.has(id)?' bad':s&&warn.has(id)?' warn':'')+(sel===i?' sel':''));
+    d.type='button';d.dataset.i=i;
+    const top=el('span','top'),paper=el('span',s?'paper':'');paper.style.minWidth='0';paper.append(el('span','name',s?s.name:'Empty'));
+    if(s)d.dataset.id=id;
+    top.append(paper);
+    if(s){const t=el('span','tags');for(const [icon,label] of tagsFor(s)){const x=el('span','tag '+TAGCLS[icon],icon);x.title=label;t.append(x)}top.append(t)}
+    d.append(top,el('span','chair'));
+    if(s&&S.locked.includes(id))d.append(el('span','pin','Locked'));
+    const flag=s&&why.has(id)?' '+why.get(id).join(' '):'';
+    if(flag)d.dataset.why=why.get(id).join('\n');
+    d.setAttribute('aria-label',`Row ${r+1}, desk ${i%S.cols+1}: ${s?s.name+'. '+tagsFor(s).map(x=>x[1]).join(', '):'empty'}.${flag}`);
+    g.append(d);
+  });
+  /* Slide each student from the old desk to the new one */
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)g.querySelectorAll('.desk[data-id]').forEach(d=>{
+    const a=was[d.dataset.id];if(!a)return;const b=d.getBoundingClientRect(),x=a.left-b.left,y=a.top-b.top;
+    if(x||y)d.animate([{transform:`translate(${x}px,${y}px)`,zIndex:5},{transform:'none',zIndex:5}],{duration:550,easing:'cubic-bezier(.3,.8,.3,1)'});
+  });
+  hideTip();
+  $('unseated').hidden=!unseated.length;
+  $('unseated').textContent=unseated.length?`No desk for ${unseated.map(x=>x.name).join(', ')}. Add a row or column.`:'';
+  const id=sel!==null&&S.seats[sel];
+  $('selbar').hidden=sel===null;
+  if(sel!==null){$('selname').textContent=(id?byId(id).name:'Empty desk')+' selected. '+(why.has(id)?why.get(id).join(' ')+' ':'')+'Tap another desk to swap.';
+    $('lock').hidden=$('edit').hidden=!id;$('lock').textContent=S.locked.includes(id)?'Unlock seat':'Lock in this seat'}
+  $('undo').disabled=!history.length;
+}
+
+function drawList(){
+  const list=$('list'),top=list.scrollTop;list.textContent='';
+  $('count').textContent=`Students (${S.students.length})`;
+  for(const s of S.students){
+    const d=el('details','stu');d.dataset.id=s.id;d.open=open.has(s.id);
+    d.ontoggle=()=>d.open?open.add(s.id):open.delete(s.id);
+    const sum=el('summary','',s.name+'  '+tagsFor(s).map(x=>x[0]).join(' '));
+    const body=el('div','body');
+    const nm=el('input');nm.value=s.name;nm.id='n-'+s.id;nm.setAttribute('aria-label','Name');
+    nm.onchange=()=>{s.name=nm.value.trim().slice(0,40)||s.name;changed()};
+    const check=(label,on,fn)=>{const l=el('label'),c=el('input');c.type='checkbox';c.checked=on;c.onchange=()=>{fn(c.checked);changed()};l.append(c,label);return l};
+    const sight=el('div','checks');sight.append(el('b','','Sight:'));
+    for(const [k,label] of SIGHT)sight.append(check(label,s.sight.includes(k),v=>s.sight=v?[...s.sight,k]:s.sight.filter(x=>x!==k)));
+    const other=el('div','checks');
+    other.append(check('Hearing issue',s.hearing,v=>s.hearing=v),check('Needs attention',s.attention,v=>s.attention=v),check('Happy at the back',s.back,v=>s.back=v));
+    const hl=el('label','','Height '),h=el('select');
+    for(const [v,t] of [['short','Shorter than average'],['avg','Average'],['tall','Taller than average']])h.add(new Option(t,v));
+    h.value=s.height;h.onchange=()=>{s.height=h.value;changed()};hl.append(h);
+    const rm=el('button','','Remove student');
+    rm.onclick=()=>{S.students=S.students.filter(x=>x!==s);S.pairs=S.pairs.filter(p=>p.a!==s.id&&p.b!==s.id);S.locked=S.locked.filter(x=>x!==s.id);history=[];sel=null;changed()};
+    body.append(nm,sight,other,hl,rm);d.append(sum,body);list.append(d);
+  }
+  list.scrollTop=top;
+  for(const [sid,def] of [['pa',0],['pb',1]]){const x=$(sid),old=x.value;x.textContent='';for(const s of S.students)x.add(new Option(s.name,s.id));x.value=byId(old)?old:(S.students[def]?.id||'')}
+  const ps=$('pairs');ps.textContent='';
+  if(!S.pairs.length)ps.append(el('p','muted','No pairs yet. Choose two students above.'));
+  S.pairs.forEach((p,i)=>{const row=el('div','pair'),b=el('button','','Remove');b.onclick=()=>{S.pairs.splice(i,1);changed()};row.append(el('span','',`${byId(p.a).name} + ${byId(p.b).name} · ${p.why}`),b);ps.append(row)});
+}
+
+function draw(){
+  $('cols').value=S.cols;$('rows').value=S.rows;$('gap').value=S.gap;$('className').value=S.className||'';
+  drawRoom();drawList();
+}
+function changed(){sync();save();draw()}
+
+function swap(a,b){
+  if(a===b)return;remember();
+  [S.seats[a],S.seats[b]]=[S.seats[b],S.seats[a]];
+  sel=null;save();drawRoom();
+}
+function tap(i){if(sel===null)sel=i;else if(sel===i)sel=null;else return swap(sel,i);drawRoom();$('grid').children[i]?.focus({preventScroll:true})}
+
+$('grid').addEventListener('pointerover',e=>{if(e.pointerType!=='touch')showTip(e.target.closest('.desk'))});
+$('grid').addEventListener('pointerleave',hideTip);
+$('grid').addEventListener('focusin',e=>{if(e.target.matches(':focus-visible'))showTip(e.target.closest('.desk'))});
+$('grid').addEventListener('focusout',hideTip);
+addEventListener('keydown',e=>{if(e.key==='Escape')hideTip()});
+
+/* Drag with mouse or finger */
+let drag=null;
+const deskAt=(x,y)=>document.elementFromPoint(x,y)?.closest('#grid .desk');
+$('grid').addEventListener('pointerdown',e=>{const d=e.target.closest('.desk');if(!d||e.button)return;drag={i:+d.dataset.i,el:d,x:e.clientX,y:e.clientY,ghost:null,pid:e.pointerId}});
+addEventListener('pointermove',e=>{
+  if(!drag||e.pointerId!==drag.pid)return;
+  if(!drag.ghost){
+    if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6||!S.seats[drag.i])return;
+    drag.ghost=el('div','ghost desk');drag.ghost.append(drag.el.querySelector('.top').cloneNode(true));document.body.append(drag.ghost);hideTip();drag.el.classList.add('dragging');
+  }
+  drag.ghost.style.left=e.clientX+'px';drag.ghost.style.top=e.clientY+'px';
+  document.querySelectorAll('.desk.over').forEach(x=>x.classList.remove('over'));
+  const t=deskAt(e.clientX,e.clientY);if(t&&t!==drag.el)t.classList.add('over');
+});
+function endDrag(e,cancel){
+  if(!drag||e.pointerId!==drag.pid)return;
+  const d=drag;drag=null;
+  if(!d.ghost){if(!cancel&&deskAt(e.clientX,e.clientY)===d.el)tap(d.i);return}
+  d.ghost.remove();
+  const t=!cancel&&deskAt(e.clientX,e.clientY);
+  if(t&&+t.dataset.i!==d.i)swap(d.i,+t.dataset.i);else drawRoom();
+}
+addEventListener('pointerup',e=>endDrag(e,false));
+addEventListener('pointercancel',e=>endDrag(e,true));
+$('grid').addEventListener('click',e=>{const d=e.target.closest('.desk');if(d&&e.detail===0)tap(+d.dataset.i)}); /* keyboard */
+
+$('shuffle').onclick=()=>{sync();remember();S.seats=solve();sel=null;save();drawRoom()};
+$('undo').onclick=()=>{if(history.length){S.seats=history.pop();sync();sel=null;save();drawRoom()}};
+for(const k of ['cols','rows','gap'])$(k).onchange=()=>{S[k]=+$(k).value;if(k!=='gap'){history=[];sel=null;sync();S.seats=solve()}changed()};
+function showTab(t){
+  document.querySelectorAll('[data-pane]').forEach(x=>x.hidden=x.dataset.pane!==t);
+  document.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.tab===t));
+}
+const showPanel=on=>$('panel').classList.toggle('open',on);
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
+$('panelBtn').onclick=()=>showPanel(true);$('close').onclick=()=>showPanel(false);
+addEventListener('keydown',e=>{if(e.key==='Escape')showPanel(false)});
+showTab('students');
+$('desel').onclick=()=>{sel=null;drawRoom()};
+$('lock').onclick=()=>{const id=S.seats[sel];S.locked=S.locked.includes(id)?S.locked.filter(x=>x!==id):[...S.locked,id];sel=null;save();drawRoom()};
+$('edit').onclick=()=>{const id=S.seats[sel];showPanel(true);showTab('students');open.add(id);drawList();const d=document.querySelector(`details.stu[data-id="${CSS.escape(id)}"]`);d.scrollIntoView({block:'center'});d.querySelector('summary').focus()};
+$('add').onclick=()=>{const n=$('newName').value.trim();if(!n)return $('newName').focus();if(S.students.length>=40)return;const s=mk(n.slice(0,40));S.students.push(s);open.add(s.id);$('newName').value='';changed()};
+$('newName').onkeydown=e=>{if(e.key==='Enter')$('add').click()};
+$('addPair').onclick=()=>{const a=$('pa').value,b=$('pb').value;if(!a||!b||a===b||S.pairs.some(p=>(p.a===a&&p.b===b)||(p.a===b&&p.b===a)))return;S.pairs.push({a,b,why:$('why').value});changed()};
+let replaceArmed='';
+$('useNames').onclick=()=>{
+  const names=$('names').value.split('\n').map(x=>x.trim()).filter(Boolean);
+  if(!names.length){$('bulkMsg').textContent='Type or paste at least one name.';return}
+  if(names.length>25){$('bulkMsg').textContent=`${names.length} names, but the room holds 25 desks at most.`;return}
+  /* Replacing a saved class takes a second, deliberate click */
+  if(S.students.length&&replaceArmed!==names.join('|')){replaceArmed=names.join('|');$('bulkMsg').textContent='This replaces your saved class. Click Replace class again to confirm.';return}
+  replaceArmed='';
+  S.students=names.map(n=>mk(n.slice(0,40)));S.pairs=[];S.locked=[];S.seats=[];history=[];sel=null;open.clear();
+  if(names.length>S.rows*S.cols){S.rows=5;S.cols=5}
+  $('names').value='';$('bulk').open=false;$('bulkMsg').textContent='';changed();
+};
+
+let downloads=null;
+window.claude?.use?.('downloads').then(d=>downloads=d);
+/* Hand a generated file to the viewer; returns a short status line */
+async function saveFile(filename,blob){
+  try{
+    if(downloads)await downloads.save({filename,data:blob});
+    else if(window.claude)return 'Saving files is not available in this view.';
+    else{const a=el('a');a.href=URL.createObjectURL(blob);a.download=filename;document.body.append(a);a.click();a.remove()}
+    return 'Saved. Check your downloads folder.';
+  }catch(e){return 'The file was not saved.'}
+}
+$('backup').onclick=async()=>{$('fileMsg').textContent=await saveFile('seating-plan-backup.json',new Blob([JSON.stringify(S,null,1)],{type:'application/json'}))};
+
+/* Black and white A4 landscape sheet: class name, teacher's desk and name boxes.
+   It is drawn on a canvas so that letters such as ş, ğ and İ come out correctly. */
+function drawSheet(){
+  const W=842,H=595,k=3,c=document.createElement('canvas');c.width=W*k;c.height=H*k;
+  const x=c.getContext('2d');x.scale(k,k);
+  x.fillStyle='#fff';x.fillRect(0,0,W,H);x.fillStyle=x.strokeStyle='#000';x.textAlign='center';x.textBaseline='middle';x.lineWidth=1.2;
+  const font=n=>x.font=`${n>=18?'bold ':''}${n}px Arial, Helvetica, sans-serif`;
+  /* Shrink, then wrap to two lines, so no name spills out of its box */
+  function fit(text,cx,cy,w,size){
+    let n=size;font(n);while(x.measureText(text).width>w&&n>11)font(--n);
+    let lines=[text];
+    if(x.measureText(text).width>w){
+      const sp=[...text].map((ch,i)=>ch===' '?i:-1).filter(i=>i>0).sort((a,b)=>Math.abs(a-text.length/2)-Math.abs(b-text.length/2))[0];
+      lines=sp?[text.slice(0,sp),text.slice(sp+1)]:[text.slice(0,Math.ceil(text.length/2)),text.slice(Math.ceil(text.length/2))];
+      while(lines.some(l=>x.measureText(l).width>w)&&n>6)font(--n);
+    }
+    lines.forEach((l,i)=>x.fillText(l,cx,cy+(i-(lines.length-1)/2)*n*1.2));
+  }
+  fit((S.className||'').trim()||'Seating Plan',W/2,48,W-80,26);
+  x.strokeRect(50,88,160,46);fit('Teacher’s Desk',130,111,148,14);
+  const gap=18,left=50,top=162,cw=(W-100-gap*(S.cols-1))/S.cols,ch=(H-top-40-gap*(S.rows-1))/S.rows;
+  S.seats.forEach((id,i)=>{
+    const bx=left+(i%S.cols)*(cw+gap),by=top+(i/S.cols|0)*(ch+gap);
+    x.strokeRect(bx,by,cw,ch);
+    if(id)fit(byId(id).name,bx+cw/2,by+ch/2,cw-12,16);
+  });
+  return c;
+}
+/* A one-page PDF holding that image */
+function makePdf(){
+  const c=drawSheet(),jpg=Uint8Array.from(atob(c.toDataURL('image/jpeg',.95).split(',')[1]),ch=>ch.charCodeAt(0));
+  const parts=[],offsets=[],enc=new TextEncoder();let size=0;
+  const add=d=>{const b=typeof d==='string'?enc.encode(d):d;parts.push(b);size+=b.length};
+  const obj=(n,dict,stream)=>{offsets[n]=size;add(`${n} 0 obj\n${dict}\n`);if(stream){add('stream\n');add(stream);add('\nendstream\n')}add('endobj\n')};
+  const body='q 842 0 0 595 0 0 cm /I Do Q';
+  add('%PDF-1.4\n');
+  obj(1,'<</Type/Catalog/Pages 2 0 R>>');
+  obj(2,'<</Type/Pages/Kids[3 0 R]/Count 1>>');
+  obj(3,'<</Type/Page/Parent 2 0 R/MediaBox[0 0 842 595]/Resources<</XObject<</I 4 0 R>>>>/Contents 5 0 R>>');
+  obj(4,`<</Type/XObject/Subtype/Image/Width ${c.width}/Height ${c.height}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${jpg.length}>>`,jpg);
+  obj(5,`<</Length ${body.length}>>`,body);
+  const xref=size;
+  add('xref\n0 6\n0000000000 65535 f \n'+offsets.slice(1).map(o=>String(o).padStart(10,'0')+' 00000 n \n').join(''));
+  add(`trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF`);
+  return new Blob(parts,{type:'application/pdf'});
+}
+let toastTimer;
+function toast(t){$('toast').textContent=t;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,4000)}
+$('pdf').onclick=async()=>{
+  const missing=S.students.filter(s=>!S.seats.includes(s.id)).length;
+  const base=(S.className||'').replace(/[\\/:*?"<>|]/g,'-').trim();
+  const msg=await saveFile((base?base+' - ':'')+'seating plan.pdf',makePdf());
+  toast(missing?`${msg} ${missing} student(s) without a desk are not on it.`:msg);
+};
+$('className').oninput=()=>{S.className=$('className').value;save()};
+$('restore').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{const d=clean(JSON.parse(await f.text()));if(!d)throw 0;S=d;history=[];sel=null;open.clear();changed();$('fileMsg').textContent='Backup opened.';if($('wizard').open)$('wizard').close()}
+  catch(x){$('fileMsg').textContent=$('wizMsg1').textContent='That file is not a seating plan backup.'}
+  e.target.value='';
+};
+
+/* Start-up boxes: class name, then names, then details */
+const wiz=$('wizard');let wizTimer;
+function openStep(n){
+  clearTimeout(wizTimer);showPanel(false);hideTip();
+  wiz.querySelectorAll('.stepbox').forEach(f=>f.hidden=f.dataset.step!=n);
+  wiz.querySelectorAll('.cancel').forEach(b=>b.hidden=!S.students.length);
+  $('stepNo').textContent=`Step ${n} of 3`;
+  $('wizTitle').textContent=['What is the class called?','Who is in the class?','Choose details about students'][n-1];
+  wiz.dataset.step=n;
+  if(!wiz.open)wiz.showModal();
+  if(n===1)$('wizClass').focus();if(n===2)$('wizNames').focus();
+}
+const go=n=>wiz.querySelector(`.stepbox[data-step="${n}"] .go`);
+$('wizClass').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();go(1).click()}};
+$('newClass').onclick=()=>{$('wizClass').value='';$('wizNames').value='';$('wizMsg1').textContent=$('wizMsg2').textContent='';openStep(1)};
+wiz.querySelectorAll('.cancel').forEach(b=>b.onclick=()=>wiz.close());
+/* Escape must not leave a first-time visitor with an empty room */
+wiz.addEventListener('cancel',e=>{if(!S.students.length)e.preventDefault()});
+wiz.addEventListener('close',()=>{if(!S.students.length)openStep(1)});
+$('wizBackup').onclick=()=>$('restore').click();
+$('wizBack').onclick=()=>openStep(1);
+go(1).onclick=()=>{
+  if(!$('wizClass').value.trim()){$('wizMsg1').textContent='Type a class name to continue.';return}
+  $('wizMsg1').textContent='';
+  if(S.students.length)$('wizMsg2').textContent='Placing these names replaces your current students and pairs.';
+  openStep(2);
+};
+go(2).onclick=()=>{
+  const names=$('wizNames').value.split('\n').map(x=>x.trim()).filter(Boolean);
+  if(!names.length){$('wizMsg2').textContent='Type or paste at least one name.';return}
+  if(names.length>25){$('wizMsg2').textContent=`That is ${names.length} names. The room holds 25 at most.`;return}
+  Object.assign(S,blank(),{className:$('wizClass').value.trim().slice(0,60),students:names.map(n=>mk(n.slice(0,40)))});
+  const ids=S.students.map(x=>x.id);
+  for(let i=ids.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[ids[i],ids[j]]=[ids[j],ids[i]]}
+  S.seats=ids;history=[];sel=null;open.clear();
+  wiz.dataset.step=0;wiz.close();changed();
+  /* Names pop onto the desks one by one, then the details box opens */
+  const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(!calm)document.querySelectorAll('#grid .desk[data-id]').forEach((d,i)=>d.animate([{opacity:0,transform:'translateY(-24px) scale(.7)'},{opacity:1,transform:'none'}],{duration:350,delay:i*70,fill:'backwards',easing:'cubic-bezier(.3,1.4,.5,1)'}));
+  wizTimer=setTimeout(()=>{drawDetails();openStep(3);$('wizList').scrollTop=0},calm?900:names.length*70+1200);
+};
+function drawDetails(){
+  const box=$('wizList');box.textContent='';
+  for(const s of S.students){
+    const f=el('fieldset'),chips=el('div','chips');f.append(el('legend','',s.name),chips);
+    const chip=(label,on,fn)=>{const l=el('label','chip'),c=el('input');c.type='checkbox';c.checked=on;c.onchange=()=>{fn(c.checked);save();drawRoom();drawList()};l.append(c,el('span','',label));chips.append(l)};
+    for(const [k,label] of SIGHT)chip('👓 '+label,s.sight.includes(k),v=>s.sight=v?[...s.sight,k]:s.sight.filter(x=>x!==k));
+    chip('👂 Hearing issue',s.hearing,v=>s.hearing=v);
+    chip('🎯 Needs attention',s.attention,v=>s.attention=v);
+    chip('Happy at the back',s.back,v=>s.back=v);
+    const h=el('select');h.setAttribute('aria-label',`Height of ${s.name}`);
+    for(const [v,t] of [['avg','Average height'],['short','↓ Shorter'],['tall','↑ Taller']])h.add(new Option(t,v));
+    h.value=s.height;h.onchange=()=>{s.height=h.value;save();drawRoom();drawList()};chips.append(h);
+    box.append(f);
+  }
+}
+$('wizSkip').onclick=()=>wiz.close();
+go(3).onclick=()=>{wiz.close();$('shuffle').click();toast('Seats arranged. Add pairs to separate under Keep apart.')};
+
+/* A second open tab must not overwrite newer changes with an older class */
+addEventListener('storage',e=>{
+  if(e.key!==KEY||!e.newValue)return;
+  let d=null;try{d=clean(JSON.parse(e.newValue))}catch(x){}
+  if(!d)return;
+  S=d;history=[];sel=null;sync();draw();
+  if(wiz.open&&S.students.length)wiz.close();
+});
+
+sync();
+draw();
+if(!S.students.length)openStep(1);
+window.__test={get state(){return S},solve,problems};
+})();
+</script>
+</body></html>
